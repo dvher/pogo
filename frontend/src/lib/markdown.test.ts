@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { hideFrontmatter, render, titleOf, toggleTask } from './markdown'
+import { hideFrontmatter, previewOf, render, titleOf, toggleTask } from './markdown'
 
 describe('task lists', () => {
   const src = '# Groceries\n\n- [ ] milk\n- [x] eggs\n  - [ ] nested\n1. [ ] numbered\n- plain item'
@@ -82,6 +82,12 @@ describe('frontmatter', () => {
   it('is skipped by titleOf', () => {
     expect(titleOf(note)).toBe('Trip')
     expect(titleOf('---\r\ntitle: x\r\n...\r\nBody')).toBe('Body')
+  })
+
+  it('is skipped by previewOf, along with the title line', () => {
+    expect(previewOf(note)).toBe('pack')
+    expect(previewOf('# Groceries\n- [x] **milk**\n- eggs')).toBe('milk eggs')
+    expect(previewOf('\n\nOnly a title')).toBe('')
   })
 
   it('leaves an unclosed block alone', () => {

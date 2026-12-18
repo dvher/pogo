@@ -62,3 +62,17 @@ export function titleOf(src: string): string {
   const line = hideFrontmatter(src).split('\n').map((l) => l.replace(/^\s*(#+|[-*+]|\d+[.)])\s*(\[[ xX]\]\s*)?/, '').trim()).find(Boolean)
   return line || 'Empty note'
 }
+
+// The text after the title line, flattened to one line, for the manager.
+export function previewOf(src: string): string {
+  const lines = hideFrontmatter(src).split('\n')
+  const title = lines.findIndex((l) => l.trim() !== '')
+  return lines
+    .slice(title + 1)
+    .join(' ')
+    .replace(/\[[ xX]\]/g, ' ')
+    .replace(/[#>*_`~\-[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110)
+}
