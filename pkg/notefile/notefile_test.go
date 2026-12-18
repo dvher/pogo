@@ -38,6 +38,41 @@ func TestMarkdownRoundTrip(t *testing.T) {
 	}
 }
 
+func TestMarkdownFinalNewline(t *testing.T) {
+	for _, content := range []string{"", "x", "x\n", "x\n\n", "- [ ] a\r\n"} {
+		n := store.Note{ID: "n1", Content: content, CreatedAt: 1, UpdatedAt: 2}
+		md := Markdown(n)
+		if !bytes.HasSuffix(md, []byte("\n")) {
+			t.Errorf("Markdown(%q) has no final newline: %q", content, md)
+		}
+		if it := ParseMarkdown("n.md", md); it.Content != content {
+			t.Errorf("round trip of %q gave %q", content, it.Content)
+		}
+	}
+}
+
+func TestFrontmatterLines(t *testing.T) {
+	for _, c := range []struct {
+		src  string
+		want int
+	}{
+		{"# Note\n- [ ] a", 0},
+		{"---\ntags: [a]\n---\n# Note", 3},
+		{"---\r\ntitle: x\r\n...\r\nbody", 3},
+		{"---\n---\nbody", 2},
+		{"---\nnot closed\n# Note", 0},
+		{"--- \na\n---\n", 0},
+		{"", 0},
+	} {
+		if got := FrontmatterLines(c.src); got != c.want {
+			t.Errorf("FrontmatterLines(%q) = %d, want %d", c.src, got, c.want)
+		}
+	}
+	if got := Body("---\ntags: [a]\n---\n# Note\n"); got != "# Note\n" {
+		t.Errorf("Body = %q", got)
+	}
+}
+
 func TestParseObsidian(t *testing.T) {
 	it := ParseMarkdown("a.md", []byte("plain note\n"))
 	if it.ID != "" || it.Content != "plain note\n" {
@@ -46,7 +81,8 @@ func TestParseObsidian(t *testing.T) {
 	// Other frontmatter stays in the content; Pogo's keys are taken out.
 	src := "---\ntags:\n  - work\nid: n1\nupdated: 2026-10-30\n---\nbody\n"
 	it = ParseMarkdown("b.md", []byte(src))
-	if it.ID != "n1" || it.Content != "---\ntags:\n  - work\n---\nbody\n" || it.UpdatedAt == 0 {
+	// A Pogo id means Pogo wrote the file, so its final newline is dropped.
+	if it.ID != "n1" || it.Content != "---\ntags:\n  - work\n---\nbody" || it.UpdatedAt == 0 {
 		t.Fatalf("obsidian: %+v", it)
 	}
 	// An id that Pogo can't use is kept as a property.

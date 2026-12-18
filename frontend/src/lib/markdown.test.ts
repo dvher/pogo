@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { describe, expect, it } from 'vitest'
-import { render, titleOf, toggleTask } from './markdown'
+import { hideFrontmatter, render, titleOf, toggleTask } from './markdown'
 
 describe('task lists', () => {
   const src = '# Groceries\n\n- [ ] milk\n- [x] eggs\n  - [ ] nested\n1. [ ] numbered\n- plain item'
@@ -56,5 +56,35 @@ describe('titleOf', () => {
     expect(titleOf('\n# Hello\nworld')).toBe('Hello')
     expect(titleOf('- [ ] buy milk')).toBe('buy milk')
     expect(titleOf('')).toBe('Empty note')
+  })
+})
+
+describe('frontmatter', () => {
+  const note = '---\ntitle: Trip\ntags: [a, b]\n---\n# Trip\n- [ ] pack\n'
+
+  it('is hidden when rendering', () => {
+    const div = document.createElement('div')
+    div.innerHTML = render(note)
+    expect(div.querySelector('hr')).toBeNull()
+    expect(div.textContent).not.toContain('tags')
+    expect(div.textContent).not.toContain('title:')
+    expect(div.textContent?.trim().startsWith('Trip')).toBe(true)
+  })
+
+  it('keeps task source lines', () => {
+    const div = document.createElement('div')
+    div.innerHTML = render(note)
+    const line = Number(div.querySelector('li.task')?.getAttribute('data-line'))
+    expect(line).toBe(5)
+    expect(toggleTask(note, line)).toBe(note.replace('- [ ] pack', '- [x] pack'))
+  })
+
+  it('is skipped by titleOf', () => {
+    expect(titleOf(note)).toBe('Trip')
+    expect(titleOf('---\r\ntitle: x\r\n...\r\nBody')).toBe('Body')
+  })
+
+  it('leaves an unclosed block alone', () => {
+    expect(hideFrontmatter('---\nnot closed\ntext')).toBe('---\nnot closed\ntext')
   })
 })

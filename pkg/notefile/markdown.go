@@ -32,7 +32,8 @@ type Item struct {
 const timeLayout = "2006-01-02T15:04:05.000Z07:00"
 
 // Markdown returns the note as a Markdown file: Pogo's fields as frontmatter,
-// then the content unchanged.
+// then the content unchanged and a final newline, which ParseMarkdown removes
+// again for files that carry a Pogo id.
 func Markdown(n store.Note) []byte {
 	var b bytes.Buffer
 	b.WriteString("---\n")
@@ -42,6 +43,7 @@ func Markdown(n store.Note) []byte {
 	fmt.Fprintf(&b, "updated: %s\n", time.UnixMilli(n.UpdatedAt).UTC().Format(timeLayout))
 	b.WriteString("---\n")
 	b.WriteString(n.Content)
+	b.WriteString("\n")
 	return b.Bytes()
 }
 
@@ -110,6 +112,10 @@ func ParseMarkdown(name string, data []byte) Item {
 		}
 	}
 	body := strings.Join(lines[end+1:], "")
+	if it.ID != "" {
+		// Markdown ends every file with a newline that isn't part of the note.
+		body = strings.TrimSuffix(body, nl)
+	}
 	if strings.TrimSpace(strings.Join(kept, "")) != "" {
 		body = "---" + nl + strings.Join(kept, "") + "---" + nl + body
 	}
@@ -126,20 +132,32 @@ func unquote(s string) string {
 
 var titlePrefix = regexp.MustCompile(`^\s*(#+\s*|(?:[-*+]|\d+[.)])\s+)(\[[ xX]\]\s*)?`)
 
+// FrontmatterLines returns how many lines a leading frontmatter block takes,
+// fences included, or 0 when the content doesn't start with a closed one.
+// Views hide those lines but keep counting them, so task lines keep their
+// source line numbers.
+func FrontmatterLines(src string) int {
+	lines := strings.Split(strings.ReplaceAll(src, "\r\n", "\n"), "\n")
+	if len(lines) < 2 || lines[0] != "---" {
+		return 0
+	}
+	for i, l := range lines[1:] {
+		if l == "---" || l == "..." {
+			return i + 2
+		}
+	}
+	return 0
+}
+
 // Body returns a note's content without a leading frontmatter block, such as
 // Obsidian properties kept by an import.
 func Body(src string) string {
 	src = strings.ReplaceAll(src, "\r\n", "\n")
-	if !strings.HasPrefix(src, "---\n") {
+	n := FrontmatterLines(src)
+	if n == 0 {
 		return src
 	}
-	lines := strings.SplitAfter(src[4:], "\n")
-	for i, l := range lines {
-		if t := strings.TrimRight(l, "\n"); t == "---" || t == "..." {
-			return strings.Join(lines[i+1:], "")
-		}
-	}
-	return src
+	return strings.Join(strings.SplitAfter(src, "\n")[n:], "")
 }
 
 // Title returns the first meaningful line of a note, without Markdown or
