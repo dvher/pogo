@@ -6,7 +6,7 @@
   import type { Note } from '../bindings/github.com/dvher/pogo/pkg/store/models'
   import type { Startup } from '../bindings/github.com/dvher/pogo/models'
   import { colorOf } from './lib/colors'
-  import { titleOf } from './lib/markdown'
+  import { previewOf, titleOf } from './lib/markdown'
 
   let tab = $state<'notes' | 'sync' | 'general'>('notes')
 
@@ -20,11 +20,6 @@
 
   async function loadNotes() {
     notes = ((await NoteService.List()) ?? []).sort((a, b) => b.updatedAt - a.updatedAt)
-  }
-
-  function preview(n: Note) {
-    const lines = n.content.split('\n').slice(1).join(' ')
-    return lines.replace(/\[[ xX]\]/g, ' ').replace(/[#>*_`~\-[\]]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 110)
   }
 
   function when(ms: number) {
@@ -209,7 +204,7 @@
             <span class="chip" style:background={colorOf(n.color).bg}></span>
             <div class="text">
               <strong>{titleOf(n.content)}</strong>
-              <span class="preview">{preview(n) || ' '}</span>
+              <span class="preview">{previewOf(n.content) || ' '}</span>
               <span class="meta">
                 Edited {when(n.updatedAt)}
                 {#if n.anchored}· anchored{/if}

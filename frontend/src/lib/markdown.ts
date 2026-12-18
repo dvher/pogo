@@ -29,8 +29,21 @@ md.core.ruler.after('text_join', 'task_lists', (state) => {
   }
 })
 
+// Blanks a leading frontmatter block (such as Obsidian properties kept by an
+// import) so views don't show it. Lines are emptied, not removed, so task
+// lines keep their source line numbers. Mirrors notefile.FrontmatterLines.
+export function hideFrontmatter(src: string): string {
+  const lines = src.split('\n')
+  if (lines.length < 2 || lines[0].replace(/\r$/, '') !== '---') return src
+  for (let i = 1; i < lines.length; i++) {
+    const l = lines[i].replace(/\r$/, '')
+    if (l === '---' || l === '...') return lines.map((x, j) => (j <= i ? '' : x)).join('\n')
+  }
+  return src
+}
+
 export function render(src: string): string {
-  return DOMPurify.sanitize(md.render(src))
+  return DOMPurify.sanitize(md.render(hideFrontmatter(src)))
 }
 
 const taskLine = /^(\s*(?:>\s*)*(?:[-*+]|\d+[.)])\s+\[)([ xX])(\])/
@@ -46,6 +59,20 @@ export function toggleTask(src: string, line: number): string {
 
 // First meaningful line, for titles in the manager.
 export function titleOf(src: string): string {
-  const line = src.split('\n').map((l) => l.replace(/^\s*(#+|[-*+]|\d+[.)])\s*(\[[ xX]\]\s*)?/, '').trim()).find(Boolean)
+  const line = hideFrontmatter(src).split('\n').map((l) => l.replace(/^\s*(#+|[-*+]|\d+[.)])\s*(\[[ xX]\]\s*)?/, '').trim()).find(Boolean)
   return line || 'Empty note'
+}
+
+// The text after the title line, flattened to one line, for the manager.
+export function previewOf(src: string): string {
+  const lines = hideFrontmatter(src).split('\n')
+  const title = lines.findIndex((l) => l.trim() !== '')
+  return lines
+    .slice(title + 1)
+    .join(' ')
+    .replace(/\[[ xX]\]/g, ' ')
+    .replace(/[#>*_`~\-[\]]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .slice(0, 110)
 }
