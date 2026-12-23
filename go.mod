@@ -7,7 +7,7 @@ require (
 	github.com/ncruces/go-sqlite3 v0.39.0
 	github.com/wailsapp/wails/v3 v3.0.0-beta.34
 	github.com/yuin/goldmark v1.7.17
-	github.com/zalando/go-keyring v0.2.8
+	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/crypto v0.61.0
 	golang.org/x/sys v0.51.0
 	modernc.org/sqlite v1.64.0
